@@ -1,0 +1,22 @@
+{
+  "name": "image-optimizer",
+  "version": "1.0.0",
+  "description": "Local image optimizer for web projects. Compress, resize and rename whole folders to WebP/AVIF/JPEG/PNG with a size budget. Nothing leaves your machine.",
+  "type": "module",
+  "bin": {
+    "image-optimizer": "ui.mjs",
+    "optimize-images": "optimize.mjs"
+  },
+  "files": ["optimize.mjs", "ui.mjs", "page.html"],
+  "scripts": {
+    "start": "node ui.mjs",
+    "test": "node test.mjs"
+  },
+  "engines": { "node": ">=18.17" },
+  "keywords": ["image", "optimizer", "webp", "avif", "compress", "sharp", "webflow", "tinypng-alternative"],
+  "author": "Vlad Lypystii",
+  "license": "MIT",
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}

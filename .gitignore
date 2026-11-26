@@ -1,0 +1,4 @@
+node_modules/
+optimized/
+.DS_Store
+*.log

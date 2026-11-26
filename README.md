@@ -1,0 +1,220 @@
+<div align="center">
+
+# Image Optimizer
+
+**Pick a folder, set a size budget, get web-ready images. Locally, in seconds.**
+
+Compress, resize and rename whole folders to WebP, AVIF, JPEG or PNG.
+No uploads, no quota, no account. Originals are never touched.
+
+![Node](https://img.shields.io/badge/node-%E2%89%A518.17-3c873a?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-d7ff3d?style=flat-square&labelColor=0b0b0a)
+![Runs locally](https://img.shields.io/badge/runs-100%25%20local-0b0b0a?style=flat-square)
+
+<img src="docs/ui.png" alt="Image Optimizer interface: settings on the left, 97% saved and a list of optimized images with thumbnails on the right" width="100%">
+
+**102.9 MB → 2.7 MB. 8 images exported from Figma at 2x, in 6.8 seconds.**
+
+</div>
+
+---
+
+## Why
+
+Design exports are heavy. A full-width hero exported from Figma at 2x is 5760 px wide and often 15–20 MB as PNG. Shipping it as is kills LCP. Fixing it by hand eats your afternoon.
+
+The usual options all have a catch:
+
+| | Catch |
+|---|---|
+| TinyPNG and other online compressors | Monthly limits. Client images, often under NDA, get uploaded to someone else's server. |
+| Photoshop / Squoosh | One image at a time. |
+| Webflow's built-in conversion | Replaces the asset in place. The original is gone. |
+
+Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libimagequant, AVIF) on your own machine, on a whole folder at once, and hits the size limit you set.
+
+## Features
+
+- **Size budget.** Set a max size in KB. Each image gets the highest quality that still fits.
+- **Max width.** Caps width without ever upscaling. Usually saves more than lowering quality does.
+- **Five output modes.** WebP (default), AVIF, JPEG, PNG, or keep each file's format.
+- **Clean names.** `Hero Image@2x.png` becomes `acme-hero-image.webp`. Optional project prefix, live preview before you run.
+- **Before / after compare.** Click any result to drag a slider between the original and the output, at fit size or 100 %.
+- **Never bigger.** In "keep" mode, a file that can't get smaller is copied as is.
+- **Fast.** Four images in parallel. About 0.5 s per 1080p image.
+- **Two interfaces.** A browser UI for people, a CLI for scripts and AI agents.
+- **Private by design.** The server binds to `127.0.0.1` only. Nothing leaves your machine.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 18.17 or newer.
+
+**Open the UI** (no install, runs straight from GitHub):
+
+```bash
+npx github:oxmin-dev28/image-optimizer
+```
+
+The page opens in your browser at `http://127.0.0.1:4747`. Stop it with `Ctrl+C` in the terminal.
+
+**Or install it once and keep it:**
+
+```bash
+git clone https://github.com/oxmin-dev28/image-optimizer.git
+cd image-optimizer
+npm install
+npm start
+```
+
+## Using the UI
+
+1. **Choose a folder.** A native folder dialog opens. All PNG, JPG, WebP, AVIF and TIFF files at the top level of that folder are picked up.
+2. **Pick a format.** WebP is the right default for the web. Each option shows a short hint about when to use it.
+3. **Set limits** (optional). Max size in KB, max width in px, quality. The presets cover the common cases.
+4. **Clean up names** (optional). Add a project prefix and check the preview of the new names.
+5. **Optimize.** Results stream in with thumbnails and per-file savings. Files land in `<your folder>/optimized/`.
+
+Click any file name to compare it with the original:
+
+<img src="docs/compare.png" alt="Before and after compare dialog with a draggable slider between the original 17.2 MB PNG and the optimized 396 KB WebP" width="100%">
+
+Settings are remembered between sessions. The page works on any screen size and follows your system's light or dark theme.
+
+<details>
+<summary><b>Mobile and light theme</b></summary>
+<br>
+<img src="docs/mobile.png" alt="The interface on a phone-sized screen in light theme" width="320">
+</details>
+
+## Using the CLI
+
+```bash
+npx -p github:oxmin-dev28/image-optimizer optimize-images [options] <folders | files | urls...>
+```
+
+Inside a cloned repo, `node optimize.mjs` does the same.
+
+```bash
+# A whole folder → ~/Desktop/hero-images/optimized/
+optimize-images ~/Desktop/hero-images
+
+# Full-width section images: cap width, keep each under 300 KB
+optimize-images --max-width 2560 --max-kb 300 ./exports
+
+# Rename for a project while you're at it
+optimize-images --prefix acme ./exports
+
+# Specific files, AVIF, custom output folder
+optimize-images -f avif -o ./dist hero.png team.jpg
+
+# Straight from URLs (for example a Figma export link)
+optimize-images "https://example.com/photo.png"
+```
+
+Sample output:
+
+```
+optimized/acme-hero-mountains.webp   17615KB → 396KB (-98%, q80, 3840x2400→1920x1200)
+optimized/acme-team-offsite.webp      2960KB → 495KB (-83%, q71, 3840x2400→1920x1200)
+8 done: 105405KB → 2804KB (-97%)
+```
+
+| Option | Short | Default | What it does |
+|---|---|---|---|
+| `--format` | `-f` | `webp` | `webp`, `avif`, `jpeg`, `png` or `keep` |
+| `--max-kb` | `-m` | none | Size budget per image. Finds the highest quality ≥ 30 that fits. |
+| `--max-width` | `-w` | none | Max width in px. Never upscales. |
+| `--quality` | `-q` | `80` | Fixed quality, or the upper bound when `--max-kb` is set |
+| `--prefix` | `-p` | none | Prefix plus clean names: `acme-hero-image.webp` |
+| `--slug` | | off | Clean names without a prefix: `hero-image.webp` |
+| `--sharpen` | `-s` | off | Mild sharpening against softness after downscaling |
+| `--out` | `-o` | `./optimized` | Output folder for files and URLs. A folder input always goes to `<folder>/optimized/`. |
+| `--help` | `-h` | | Show usage |
+
+The exit code is `1` if any image failed, so it works in scripts and CI.
+
+## Use cases
+
+### Figma → Webflow (or any site builder)
+Export at 2x, point the tool at the export folder, use **WebP · 500 KB · 2560 px · prefix = project name**. Upload the `optimized/` folder. Names are already clean and consistent for the asset library and the CMS.
+
+### Client sent 40 photos straight from a phone
+12 MP JPEGs, 4–8 MB each, names like `IMG_4821.JPG`. Use **WebP · 1920 px · 300 KB · prefix = page name**. Done in under a minute, and nothing went through a third-party service.
+
+### Fixing a Lighthouse "Properly size images" warning
+Download the flagged images, run them with a strict budget such as **200 KB · 1920 px**, replace them on the site. The size budget does the guessing for you.
+
+### Grainy or film-look photography
+Grain is noise, and noise is the first thing an encoder throws away. At quality 80 the picture comes out visibly smoother. Use **quality 90 · max width 2560**: on a 3840 px film photo that's 720 KB instead of 1.1 MB at full width, with the grain intact. Check it in the compare view at 100 %.
+
+### Logos, UI screenshots, flat illustrations
+Use **PNG**. It's palette-quantized like TinyPNG, so it stays sharp with transparency and usually ends up 60–80 % smaller.
+
+### Projects under NDA
+The whole point: images never leave your laptop. No upload, no third-party retention policy to explain to a client.
+
+### AI agents and automation
+The CLI is plain arguments in, one line per image out, and a non-zero exit code on failure. Claude, Cursor or a CI job can call it directly.
+
+## Recommended settings
+
+| Content | Format | Max width | Max size |
+|---|---|---|---|
+| Full-width hero or section background | WebP | 2560 | 300–500 KB |
+| Content image, card, blog cover | WebP | 1600–1920 | 150–250 KB |
+| Thumbnail or avatar | WebP | 800 | 50–100 KB |
+| Logo, icon, UI screenshot | PNG | as is | none |
+| Smallest possible, modern browsers only | AVIF | as needed | as needed |
+
+If a file reports **over the size limit even at quality 30**, the limit is too tight for that width. Lower the max width or raise the budget.
+
+## How it works
+
+- Built on [sharp](https://sharp.pixelplumbing.com), which wraps the libvips C library. It's the same family of encoders as TinyPNG and Squoosh: libwebp, mozjpeg, libimagequant for PNG, and AVIF.
+- **Size budget:** a binary search over quality, from 30 up to your quality setting, about 5 encodes per image. It keeps the highest quality that fits.
+- **Pipeline per image:** EXIF orientation fix → optional resize → optional sharpen → encode → write.
+- **Parallel:** 4 images at a time, which matches Node's default thread pool.
+- **The UI** is a tiny local server (Node's built-in `http`, no frameworks) plus one HTML page with no build step and no external requests.
+
+**Benchmarks** on a 12-core Mac:
+
+| Job | Time |
+|---|---|
+| 8 photos, 3840 × 2400 PNG, 102.9 MB total → WebP, 1920 px, 500 KB budget | 6.8 s |
+| 100 images, 1920 × 1080 → WebP, 200 KB budget | 47 s |
+| One 2880 × 1600 image → AVIF with a budget | ~18 s (AVIF is slow and uses all cores) |
+
+## Privacy and security
+
+- The server listens on `127.0.0.1` only. Nothing on your network can reach it.
+- Each launch generates a random token. Other websites open in your browser can't call the local API.
+- Requests with a foreign `Host` header are rejected, which blocks DNS rebinding.
+- The preview endpoint only serves files from the folder you picked and its `optimized/` subfolder.
+- "Open folder" can only open a folder named `optimized`.
+
+## Limitations
+
+- Only the top level of a folder is processed. Subfolders are skipped.
+- The native folder dialog works on macOS and Windows. On Linux, use the CLI.
+- Browsers can't display TIFF, so TIFF sources have no compare view. They still get optimized.
+- No AI upscaling. If a source is too small, ask for a bigger one.
+- Port `4747` is used so your settings persist. If it's busy, a random port is used and settings won't carry over for that session.
+
+## Development
+
+```bash
+npm install
+npm test      # size budget, max width, naming
+npm start     # UI
+```
+
+The project is three files: `optimize.mjs` (engine and CLI), `ui.mjs` (local server) and `page.html` (the interface). The only dependency is sharp.
+
+## License
+
+[MIT](LICENSE). Demo photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
+
+<div align="center">
+<br>
+Built by <b>Vlad Lypystii</b>
+</div>
