@@ -9,6 +9,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { plan, run, FORMATS } from './optimize.mjs';
+import { expand as planMedia, run as runMedia } from './media.mjs';
 
 const sh = promisify(execFile);
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
@@ -41,7 +42,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && url.pathname === '/img' && url.searchParams.get('t') === token) { // for the before/after compare
     const file = path.resolve(url.searchParams.get('p') || '');
-    const ok = [picked, path.join(picked, 'optimized')].includes(path.dirname(file)) && IMG_TYPES[path.extname(file).toLowerCase()];
+    const ext = path.extname(file).toLowerCase();
+    const ok = [picked, path.join(picked, 'optimized')].includes(path.dirname(file))
+      && (IMG_TYPES[ext] || (ext === '.svg' && url.searchParams.has('thumb'))); // svg only ever leaves as a rasterized thumb
     if (!picked || !ok) { res.writeHead(403); return res.end(); }
     if (url.searchParams.has('thumb')) { // 96px preview for list rows instead of the full image
       return sharp(file).rotate().resize(96, 96, { fit: 'cover' }).webp({ quality: 70 }).toBuffer()
@@ -55,7 +58,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/pick') {
       const dir = await pickFolder().catch(e => { if (/-128|cancel/i.test(e.message)) return ''; throw e; });
-      const count = dir ? (await plan([dir], 'webp')).length : 0;
+      const count = dir ? (await plan([dir], 'webp')).length + (await planMedia([dir])).length : 0;
       if (dir) picked = path.resolve(dir);
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ dir, count }));
@@ -80,8 +83,10 @@ const server = http.createServer(async (req, res) => {
       picked = path.resolve(o.dir);
       const tasks = await plan([o.dir], o.format, undefined, o);
       res.writeHead(200, { 'content-type': 'application/x-ndjson' }); // one JSON object per line
-      const r = await run(tasks, o, (line, err, info) => res.write(JSON.stringify(info) + '\n'));
-      return res.end(JSON.stringify({ type: 'done', ...r, outDir: path.join(picked, 'optimized') }) + '\n');
+      const send = (line, err, info) => res.write(JSON.stringify(info) + '\n');
+      await run(tasks, o, send);
+      await runMedia([o.dir], { maxWidth: o.maxWidth, slug: o.slug, prefix: o.prefix }, send); // video, SVG, Lottie; width defaults to 1920
+      return res.end(JSON.stringify({ type: 'done', outDir: path.join(picked, 'optimized') }) + '\n');
     }
     res.writeHead(404); res.end();
   } catch (e) {

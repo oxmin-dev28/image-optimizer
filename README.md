@@ -133,6 +133,45 @@ optimized/acme-team-offsite.webp      2960KB → 495KB (-83%, q71, 3840x2400→1
 
 The exit code is `1` if any image failed, so it works in scripts and CI.
 
+## Video, SVG and Lottie
+
+The same idea for the rest of a page's weight. The UI picks these files up from the same folder automatically; the CLI is a separate command.
+
+```bash
+npx -p github:oxmin-dev28/image-optimizer optimize-media [options] <folders | files...>
+```
+
+| Input | Output | Notes |
+|---|---|---|
+| `.mp4` `.mov` `.m4v` `.webm` | `name.mp4` (H.264) + `name.webm` (VP9) + `name-poster.webp` | Capped at 1920 px wide, muted, `faststart` so it plays before it finishes loading. Needs [ffmpeg](https://ffmpeg.org) in your PATH. |
+| `.svg` | `name.svg` | [svgo](https://svgo.dev) defaults. `viewBox` and `<title>` are kept. |
+| Lottie `.json` | `name.json` + `name.lottie` | Numbers rounded to 3 decimals and minified, then packed as dotLottie. Other `.json` files are ignored. |
+
+```bash
+# Everything in a folder → <folder>/optimized/
+optimize-media --prefix acme ./exports
+
+# A background video at 1280 px, stronger compression, MP4 only
+optimize-media --max-width 1280 --crf 30 --no-webm hero.mov
+```
+
+Sample output, a 15 s 4K hero loop:
+
+```
+hero.mp4   3911KB → hero.mp4 1119KB, hero.webm 1072KB, hero-poster.webp 103KB (-73%)
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--max-width`, `-w` | `1920` | Max video width in px. Never upscales. |
+| `--crf` | `26` | Video quality: lower is better and bigger. 23–30 is the useful range. |
+| `--audio` | off | Keep the audio track. Background videos don't need one. |
+| `--no-webm` | off | Skip the WebM. VP9 is the slow half of the job. |
+| `--prefix`, `-p` / `--slug` | none | Clean names, same as for images |
+| `--out`, `-o` | `./optimized` | Output folder for single files |
+
+In Webflow's Background Video element, upload the `.mp4`. For a custom `<video>` embed, list the `.webm` source first and set the poster.
+
 ## Use cases
 
 ### Figma → Webflow (or any site builder)
@@ -197,6 +236,7 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 - Only the top level of a folder is processed. Subfolders are skipped.
 - The native folder dialog works on macOS and Windows. On Linux, use the CLI.
 - Browsers can't display TIFF, so TIFF sources have no compare view. They still get optimized.
+- Video has no size budget yet, only `--crf`. Images embedded inside a Lottie file are not recompressed.
 - No AI upscaling. If a source is too small, ask for a bigger one.
 - Port `4747` is used so your settings persist. If it's busy, a random port is used and settings won't carry over for that session.
 
@@ -204,11 +244,11 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 
 ```bash
 npm install
-npm test      # size budget, max width, naming
+npm test      # size budget, max width, naming, media
 npm start     # UI
 ```
 
-The project is three files: `optimize.mjs` (engine and CLI), `ui.mjs` (local server) and `page.html` (the interface). The only dependency is sharp.
+The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (video, SVG and Lottie CLI), `ui.mjs` (local server) and `page.html` (the interface). Dependencies: sharp and svgo.
 
 ## License
 

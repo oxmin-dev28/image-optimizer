@@ -212,7 +212,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
 
   <section class="hero">
     <h1>Make it<br><em>lighter.</em></h1>
-    <p class="lede">Pick a folder, set a limit. <b>Every image is compressed locally</b> and saved to a new <b>optimized</b> folder inside it. Originals stay untouched.</p>
+    <p class="lede">Pick a folder, set a limit. <b>Every image, video, SVG and Lottie file is compressed locally</b> and saved to a new <b>optimized</b> folder inside it. Originals stay untouched.</p>
   </section>
 
   <main class="grid">
@@ -222,7 +222,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
         <div>
           <h2>Source folder</h2>
           <button class="folder" id="pick" type="button">
-            <span class="path" id="dir"><strong>Choose a folder</strong>PNG, JPG, WebP, AVIF, TIFF · top level only</span>
+            <span class="path" id="dir"><strong>Choose a folder</strong>Images · video · SVG · Lottie · top level only</span>
             <span class="arrow" aria-hidden="true">↗</span>
           </button>
         </div>
@@ -272,7 +272,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
               <input id="quality" type="range" min="30" max="100" value="80" aria-labelledby="q-l">
             </div>
           </div>
-          <p class="note">Width never upscales. 2560 covers retina for full-width sections.</p>
+          <p class="note">Width never upscales. 2560 covers retina for full-width sections. Video is capped at 1920 unless you set a width.</p>
         </div>
       </div>
 
@@ -302,7 +302,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
 
     <section class="panel readout" aria-label="Results">
       <div class="big" id="big" aria-hidden="true"><span id="pct">0</span><sup>%</sup></div>
-      <div class="sub"><span>Saved · <b id="sizes">—</b></span><span><b id="cnt">0</b> / <span id="tot">0</span> images</span></div>
+      <div class="sub"><span>Saved · <b id="sizes">—</b></span><span><b id="cnt">0</b> / <span id="tot">0</span> files</span></div>
       <div class="track" aria-hidden="true"><i id="prog"></i></div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
       <button class="reveal" id="reveal" type="button">Open optimized folder ↗</button>
@@ -311,7 +311,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
         <div class="ghost" style="--w:52%;--b:30%"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="ghost" style="--w:30%;--b:8%"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="ghost" style="--w:45%;--b:22%"><i></i><i></i><i></i><i></i><i></i></div>
-        <p>Results show up here, one row per image. Click a name to compare.</p>
+        <p>Results show up here, one row per file. Click a name to compare.</p>
       </div>
       <ul class="list" id="list" hidden></ul>
     </section>
@@ -351,7 +351,7 @@ const size = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b
 const fmt = () => document.querySelector('input[name=format]:checked').value;
 const base = p => p.split(/[\\/]/).pop();
 const setStatus = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); $('status').classList.remove('win'); };
-const label = () => { $('go-t').textContent = count ? 'Optimize ' + count + (count === 1 ? ' image' : ' images') : 'Choose a folder first'; $('go').disabled = !count || busy; };
+const label = () => { $('go-t').textContent = count ? 'Optimize ' + count + (count === 1 ? ' file' : ' files') : 'Choose a folder first'; $('go').disabled = !count || busy; };
 const settings = () => ({ format: fmt(), maxKb: $('maxKb').value, maxWidth: $('maxWidth').value, quality: $('quality').value, sharpen: $('sharpen').checked, slug: $('slug').checked, prefix: $('prefix').value.trim() });
 
 // --- remembered settings (per browser; page works without them)
@@ -392,11 +392,11 @@ $('pick').onclick = async () => {
     if (!j.dir) return;
     dir = j.dir; count = j.count;
     $('dir').innerHTML = '<strong></strong>';
-    $('dir').firstChild.textContent = base(dir) + ' — ' + count + (count === 1 ? ' image' : ' images');
+    $('dir').firstChild.textContent = base(dir) + ' — ' + count + (count === 1 ? ' file' : ' files');
     $('dir').append(dir);
     $('pick').classList.add('set');
     $('tot').textContent = count;
-    setStatus(count ? '' : 'No supported images in this folder.', !count);
+    setStatus(count ? '' : 'No supported files in this folder.', !count);
     label(); preview();
   } catch (e) { setStatus(e.message, true); }
 };
@@ -425,9 +425,9 @@ function cell(li, cls, text, tag) { const s = document.createElement(tag || 'spa
 function addFile(f) {
   const li = row();
   const th = cell(li, 'th', ''), im = new Image();
-  im.alt = ''; im.decoding = 'async'; im.onload = () => im.classList.add('ld'); im.src = img(f.file) + '&thumb'; th.append(im);
-  const name = cell(li, 'n', base(f.file), SHOWABLE.test(f.file) && SHOWABLE.test(f.src) ? 'button' : 'span');
-  name.title = f.dims + ' · q' + f.q;
+  im.alt = ''; im.decoding = 'async'; im.onload = () => im.classList.add('ld'); if (f.thumb !== '') im.src = img(f.thumb || f.file) + '&thumb'; th.append(im);
+  const name = cell(li, 'n', base(f.file) + (f.also?.length ? ' + ' + f.also.join(' + ') : ''), SHOWABLE.test(f.file) && SHOWABLE.test(f.src) ? 'button' : 'span');
+  if (f.dims) name.title = f.dims + ' · q' + f.q;
   if (name.tagName === 'BUTTON') { name.type = 'button'; name.onclick = () => openCompare(f); }
   cell(li, 's', size(f.inBytes) + ' → ' + size(f.outBytes));
   cell(li, 'p', '−' + f.pct + '%');
@@ -443,7 +443,7 @@ $('go').onclick = async () => {
   let n = 0, bIn = 0, bOut = 0, failed = 0, buf = '';
   const t0 = performance.now(); shown = 0;
   $('big').classList.remove('finale'); document.querySelector('.track').classList.remove('finale'); $('status').classList.remove('win');
-  setStatus(fmt() === 'avif' ? 'Working… AVIF is slow, give it a minute.' : 'Working…');
+  setStatus(fmt() === 'avif' ? 'Working… AVIF is slow, give it a minute.' : 'Working… video comes last and takes the longest.');
   try {
     const r = await post('/run', { dir, ...settings() });
     if (!r.ok) throw new Error(await r.text());
@@ -486,7 +486,7 @@ function countTo(v) { // eased count-up from whatever is on screen
 function finale(saved, n, secs) {
   $('big').classList.add('finale'); document.querySelector('.track').classList.add('finale');
   const st = $('status'); st.classList.remove('err'); st.classList.add('win');
-  st.innerHTML = 'Saved <b></b> across ' + n + (n === 1 ? ' image' : ' images') + ' in ' + secs.toFixed(1) + ' s. Click a name to compare.';
+  st.innerHTML = 'Saved <b></b> across ' + n + (n === 1 ? ' file' : ' files') + ' in ' + secs.toFixed(1) + ' s. Click a name to compare.';
   st.querySelector('b').textContent = size(Math.max(0, saved));
 }
 
