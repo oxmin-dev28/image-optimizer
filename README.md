@@ -19,36 +19,48 @@ No uploads, no quota, no account. Originals are never touched.
 
 ---
 
+## What it does
+
+| You drop in | You get | How |
+|---|---|---|
+| PNG, JPG, WebP, AVIF, TIFF | WebP, AVIF, JPEG or PNG under the size you set | Highest quality that fits your KB budget, optional max width |
+| MP4, MOV, M4V, WebM | `.mp4` + `.webm` + a poster image | H.264 and VP9, capped at 1920 px, muted, ready for a background video |
+| SVG | A smaller `.svg` | svgo, with `viewBox` and `<title>` kept |
+| Lottie JSON | A minified `.json` + a `.lottie` | Numbers rounded, then packed as dotLottie |
+
+Everything lands in an `optimized/` folder next to the originals, with clean names if you want them.
+
 ## Why
 
-Design exports are heavy. A full-width hero exported from Figma at 2x is 5760 px wide and often 15–20 MB as PNG. Shipping it as is kills LCP. Fixing it by hand eats your afternoon.
+Design exports are heavy. A full-width hero exported from Figma at 2x is 5760 px wide and often 15–20 MB as PNG. The background video next to it is another 20–40 MB. Shipping them as is kills LCP. Fixing them by hand eats your afternoon, one tool per file type.
 
 The usual options all have a catch:
 
 | | Catch |
 |---|---|
-| TinyPNG and other online compressors | Monthly limits. Client images, often under NDA, get uploaded to someone else's server. |
-| Photoshop / Squoosh | One image at a time. |
-| Webflow's built-in conversion | Replaces the asset in place. The original is gone. |
+| TinyPNG and other online compressors | Monthly limits. Client files, often under NDA, get uploaded to someone else's server. |
+| Photoshop / Squoosh / HandBrake | One file at a time, and a different app for each type. |
+| Webflow's built-in conversion | Images only, and it replaces the asset in place. The original is gone. |
 
-Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libimagequant, AVIF) on your own machine, on a whole folder at once, and hits the size limit you set.
+Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libimagequant, AVIF, x264, VP9, svgo) on your own machine, on a whole folder at once.
 
 ## Features
 
-- **Size budget.** Set a max size in KB. Each image gets the highest quality that still fits.
-- **Max width.** Caps width without ever upscaling. Usually saves more than lowering quality does.
-- **Five output modes.** WebP (default), AVIF, JPEG, PNG, or keep each file's format.
+- **One folder, one button.** Images, video, SVG and Lottie are picked up together and optimized in a single run.
+- **Size budget for images.** Set a max size in KB. Each image gets the highest quality that still fits.
+- **Max width.** Caps width without ever upscaling, separately for images and video. Usually saves more than lowering quality does.
+- **Five image formats.** WebP (default), AVIF, JPEG, PNG, or keep each file's format.
+- **Web-ready video.** MP4 and WebM side by side, a poster frame, no audio unless you ask, `faststart` so playback begins before the download ends.
 - **Clean names.** `Hero Image@2x.png` becomes `acme-hero-image.webp`. Optional project prefix, live preview before you run.
-- **Video, SVG and Lottie too.** Video becomes MP4 + WebM + a poster, SVG goes through svgo, Lottie is minified and packed as `.lottie`. Same folder, same button.
-- **Before / after compare.** Click any result to drag a slider between the original and the output, at fit size or 100 %. Works for images, SVG, playing video and playing Lottie.
-- **Never bigger.** In "keep" mode, a file that can't get smaller is copied as is.
-- **Fast.** Four images in parallel. About 0.5 s per 1080p image.
+- **Before / after compare.** Click any result to drag a slider between the original and the output. Images and SVG at fit size or 100 %, video and Lottie playing in sync on both sides.
+- **Never bigger.** An image in "keep" mode or an SVG that can't get smaller is copied as is.
+- **Live progress.** Results stream in file by file; video shows the encode percentage.
 - **Two interfaces.** A browser UI for people, a CLI for scripts and AI agents.
 - **Private by design.** The server binds to `127.0.0.1` only. Nothing leaves your machine.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 18.17 or newer. Video also needs [ffmpeg](https://ffmpeg.org) in your PATH (`brew install ffmpeg` or `winget install ffmpeg`); everything else works without it.
+You need [Node.js](https://nodejs.org) 18.17 or newer. Video also needs [ffmpeg](https://ffmpeg.org) in your PATH (`brew install ffmpeg` or `winget install ffmpeg`). Everything else works without it.
 
 **Open the UI** (no install, runs straight from GitHub):
 
@@ -69,15 +81,15 @@ npm start
 
 ## Using the UI
 
-1. **Choose a folder.** A native folder dialog opens. Images (PNG, JPG, WebP, AVIF, TIFF), video (MP4, MOV, M4V, WebM), SVG and Lottie JSON at the top level of that folder are picked up.
+1. **Choose a folder.** A native folder dialog opens. Every supported file at the top level of that folder is picked up.
 2. **Check the settings.** One tab per file type, each showing how many such files the folder has:
    - **Images.** Format (WebP is the right default), max size in KB, max width in px, quality, optional sharpening.
    - **Video.** Sharp, Balanced or Small, max width (1920 unless you change it), whether to make a WebM copy, whether to keep audio.
    - **SVG · Lottie.** Nothing to set.
 3. **Clean up names** (optional). Add a project prefix and check the preview of the new names.
-4. **Optimize.** One run handles every type. Results stream in with thumbnails and per-file savings; video shows live encoding progress. Files land in `<your folder>/optimized/`.
+4. **Optimize.** One run handles every type. Files land in `<your folder>/optimized/`.
 
-Click any file name to compare it with the original. Video and Lottie play on both sides of the slider:
+Click any file name to compare it with the original:
 
 <img src="docs/compare.png" alt="Before and after compare dialog with a draggable slider between the original 21.4 MB PNG and the optimized 496 KB WebP" width="100%">
 
@@ -91,11 +103,13 @@ Settings are remembered between sessions. The page works on any screen size and 
 
 ## Using the CLI
 
+Two commands, one per engine. Inside a cloned repo, `node optimize.mjs` and `node media.mjs` do the same. Both exit with `1` if any file failed, so they work in scripts and CI.
+
+### Images: `optimize-images`
+
 ```bash
 npx -p github:oxmin-dev28/image-optimizer optimize-images [options] <folders | files | urls...>
 ```
-
-Inside a cloned repo, `node optimize.mjs` does the same.
 
 ```bash
 # A whole folder → ~/Desktop/hero-images/optimized/
@@ -114,12 +128,10 @@ optimize-images -f avif -o ./dist hero.png team.jpg
 optimize-images "https://example.com/photo.png"
 ```
 
-Sample output:
-
 ```
-optimized/acme-hero-mountains.webp   17615KB → 396KB (-98%, q80, 3840x2400→1920x1200)
-optimized/acme-team-offsite.webp      2960KB → 495KB (-83%, q71, 3840x2400→1920x1200)
-8 done: 105405KB → 2804KB (-97%)
+optimized/acme-hero-mountains.webp   21943KB → 496KB (-98%, q53, 3840x2400→1920x1200)
+optimized/acme-team-offsite.webp     17740KB → 396KB (-98%, q80, 3840x2400→1920x1200)
+5 done: 87768KB → 1731KB (-98%)
 ```
 
 | Option | Short | Default | What it does |
@@ -134,21 +146,11 @@ optimized/acme-team-offsite.webp      2960KB → 495KB (-83%, q71, 3840x2400→1
 | `--out` | `-o` | `./optimized` | Output folder for files and URLs. A folder input always goes to `<folder>/optimized/`. |
 | `--help` | `-h` | | Show usage |
 
-The exit code is `1` if any image failed, so it works in scripts and CI.
-
-## Video, SVG and Lottie
-
-The same idea for the rest of a page's weight. The UI picks these files up from the same folder automatically, with video quality, WebM and audio switches, live encoding progress, and the same before / after compare: two synced videos, two SVGs or two playing Lottie animations. The CLI is a separate command.
+### Video, SVG and Lottie: `optimize-media`
 
 ```bash
 npx -p github:oxmin-dev28/image-optimizer optimize-media [options] <folders | files...>
 ```
-
-| Input | Output | Notes |
-|---|---|---|
-| `.mp4` `.mov` `.m4v` `.webm` | `name.mp4` (H.264) + `name.webm` (VP9) + `name-poster.webp` | Capped at 1920 px wide, muted, `faststart` so it plays before it finishes loading. Needs [ffmpeg](https://ffmpeg.org) in your PATH. |
-| `.svg` | `name.svg` | [svgo](https://svgo.dev) defaults. `viewBox` and `<title>` are kept. |
-| Lottie `.json` | `name.json` + `name.lottie` | Numbers rounded to 3 decimals and minified, then packed as dotLottie. Other `.json` files are ignored. |
 
 ```bash
 # Everything in a folder → <folder>/optimized/
@@ -158,22 +160,23 @@ optimize-media --prefix acme ./exports
 optimize-media --max-width 1280 --crf 30 --no-webm hero.mov
 ```
 
-Sample output, a 15 s 4K hero loop:
-
 ```
-hero.mp4   3911KB → hero.mp4 1119KB, hero.webm 1072KB, hero-poster.webp 103KB (-73%)
+exports/Hero Loop.mp4               20127KB → acme-hero-loop.mp4 1886KB, acme-hero-loop.webm 1253KB, acme-hero-loop-poster.webp 276KB (-94%)
+exports/Pattern Illustration.svg    224KB → acme-pattern-illustration.svg 99KB (-56%)
 ```
 
-| Option | Default | What it does |
-|---|---|---|
-| `--max-width`, `-w` | `1920` | Max video width in px. Never upscales. |
-| `--crf` | `26` | Video quality: lower is better and bigger. 23–30 is the useful range. |
-| `--audio` | off | Keep the audio track. Background videos don't need one. |
-| `--no-webm` | off | Skip the WebM. VP9 is the slow half of the job. |
-| `--prefix`, `-p` / `--slug` | none | Clean names, same as for images |
-| `--out`, `-o` | `./optimized` | Output folder for single files |
+| Option | Short | Default | What it does |
+|---|---|---|---|
+| `--max-width` | `-w` | `1920` | Max video width in px. Never upscales. |
+| `--crf` | | `26` | Video quality: lower is better and bigger. 23–30 is the useful range. |
+| `--audio` | | off | Keep the audio track. Background videos don't need one. |
+| `--no-webm` | | off | Skip the WebM. VP9 is the slow half of the job. |
+| `--prefix` | `-p` | none | Prefix plus clean names, same as for images |
+| `--slug` | | off | Clean names without a prefix |
+| `--out` | `-o` | `./optimized` | Output folder for single files |
+| `--help` | `-h` | | Show usage |
 
-In Webflow's Background Video element, upload the `.mp4`. For a custom `<video>` embed, list the `.webm` source first and set the poster.
+A `.json` file is only touched if it is a Lottie animation. Any other JSON in the folder is left alone.
 
 ## Use cases
 
@@ -193,18 +196,20 @@ Grain is noise, and noise is the first thing an encoder throws away. At quality 
 Use **PNG**. It's palette-quantized like TinyPNG, so it stays sharp with transparency and usually ends up 60–80 % smaller.
 
 ### Projects under NDA
-The whole point: images never leave your laptop. No upload, no third-party retention policy to explain to a client.
+The whole point: files never leave your laptop. No upload, no third-party retention policy to explain to a client.
 
 ### Background video for a hero
 A 15 s 4K loop from the designer is 4 MB at best and often 40. Drop it in the folder: you get a 1920 px MP4 and WebM at about a quarter of the size, muted, plus a poster image to show while it loads.
 
 ### SVG and Lottie straight from Figma or After Effects
-Exports carry editor metadata and ten-digit coordinates. The same run strips them: 30–40 % off a typical illustration SVG, about 45 % off a Lottie file as `.lottie`.
+Exports carry editor metadata and ten-digit coordinates. The same run strips them. In testing an illustration SVG lost 39 % and a 1 MB Lottie animation lost 45 % as `.lottie`. A logo that was already tidy barely changes.
 
 ### AI agents and automation
-The CLI is plain arguments in, one line per image out, and a non-zero exit code on failure. Claude, Cursor or a CI job can call it directly.
+Both commands are plain arguments in, one line per file out, and a non-zero exit code on failure. Claude, Cursor or a CI job can call it directly.
 
 ## Recommended settings
+
+**Images**
 
 | Content | Format | Max width | Max size |
 |---|---|---|---|
@@ -216,13 +221,24 @@ The CLI is plain arguments in, one line per image out, and a non-zero exit code 
 
 If a file reports **over the size limit even at quality 30**, the limit is too tight for that width. Lower the max width or raise the budget.
 
+**Video**
+
+| Content | Quality | Max width | Notes |
+|---|---|---|---|
+| Full-width background loop | Balanced (`--crf 26`) | 1920 | Muted. Keep it under 15 s. |
+| Small or decorative loop, mobile | Small (`--crf 30`) | 1280 | |
+| Product demo people actually watch | Sharp (`--crf 23`) | 1920 | Turn on audio if it has any. |
+
+In Webflow's Background Video element, upload the `.mp4`. In a custom `<video>` embed, list the `.webm` source first, the `.mp4` second, and set the poster.
+
 ## How it works
 
-- Built on [sharp](https://sharp.pixelplumbing.com), which wraps the libvips C library. It's the same family of encoders as TinyPNG and Squoosh: libwebp, mozjpeg, libimagequant for PNG, and AVIF.
+- **Images** are built on [sharp](https://sharp.pixelplumbing.com), which wraps the libvips C library. It's the same family of encoders as TinyPNG and Squoosh: libwebp, mozjpeg, libimagequant for PNG, and AVIF.
 - **Size budget:** a binary search over quality, from 30 up to your quality setting, about 5 encodes per image. It keeps the highest quality that fits.
-- **Pipeline per image:** EXIF orientation fix → optional resize → optional sharpen → encode → write.
-- **Parallel:** 4 images at a time, which matches Node's default thread pool.
-- **Video** goes through your local ffmpeg: H.264 (`-preset slow`, `faststart`) and VP9, constant quality instead of a bitrate. **SVG** goes through [svgo](https://svgo.dev). **Lottie** numbers are rounded to 3 decimals, and the result is zipped into a `.lottie` container.
+- **Pipeline per image:** EXIF orientation fix → optional resize → optional sharpen → encode → write. Four images run in parallel, which matches Node's default thread pool.
+- **Video** goes through your local ffmpeg: H.264 (`-preset slow`, `faststart`) and VP9, at constant quality instead of a fixed bitrate. The poster is the first frame as WebP.
+- **SVG** goes through [svgo](https://svgo.dev) with its defaults, several passes.
+- **Lottie** numbers are rounded to 3 decimals and the JSON is minified, then zipped into a `.lottie` container.
 - **The UI** is a tiny local server (Node's built-in `http`, no frameworks) plus one HTML page with no build step and no external requests.
 
 **Benchmarks** on a 12-core Mac:
@@ -233,6 +249,7 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 | 100 images, 1920 × 1080 → WebP, 200 KB budget | 47 s |
 | One 2880 × 1600 image → AVIF with a budget | ~18 s (AVIF is slow and uses all cores) |
 | One 15 s 4K video → 1920 px MP4 + WebM + poster | ~8 s |
+| The folder in the screenshot: 5 images, a 10 s 4K video, 2 SVGs, a Lottie | 21 s |
 
 ## Privacy and security
 
@@ -246,8 +263,9 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 
 - Only the top level of a folder is processed. Subfolders are skipped.
 - The native folder dialog works on macOS and Windows. On Linux, use the CLI.
+- Video has no size budget, only a quality level. Its settings apply to every video in the folder.
+- Images embedded inside a Lottie file are not recompressed.
 - Browsers can't display TIFF, so TIFF sources have no compare view. They still get optimized. The same goes for video codecs your browser can't play, such as ProRes `.mov`: the compare shows only the optimized side.
-- Video has no size budget yet, only `--crf`. Images embedded inside a Lottie file are not recompressed.
 - No AI upscaling. If a source is too small, ask for a bigger one.
 - Port `4747` is used so your settings persist. If it's busy, a random port is used and settings won't carry over for that session.
 
@@ -255,11 +273,11 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 
 ```bash
 npm install
-npm test      # size budget, max width, naming, media
+npm test      # size budget, max width, naming, SVG, Lottie, video
 npm start     # UI
 ```
 
-The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (video, SVG and Lottie CLI), `ui.mjs` (local server) and `page.html` (the interface). Dependencies: sharp, svgo and lottie-web (only for Lottie previews in the UI).
+The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (video, SVG and Lottie engine and CLI), `ui.mjs` (local server) and `page.html` (the interface). Dependencies: sharp, svgo, and lottie-web for Lottie previews in the UI.
 
 ## License
 
