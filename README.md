@@ -11,9 +11,9 @@ No uploads, no quota, no account. Originals are never touched.
 ![License](https://img.shields.io/badge/license-MIT-d7ff3d?style=flat-square&labelColor=0b0b0a)
 ![Runs locally](https://img.shields.io/badge/runs-100%25%20local-0b0b0a?style=flat-square)
 
-<img src="docs/ui.png" alt="Image Optimizer interface: settings on the left, 97% saved and a list of optimized images with thumbnails on the right" width="100%">
+<img src="docs/ui.png" alt="Image Optimizer interface: settings with Images, Video and SVG · Lottie tabs on the left; 97% saved and a list of optimized images, a video, SVGs and a Lottie file on the right" width="100%">
 
-**102.9 MB → 2.7 MB. 8 images exported from Figma at 2x, in 6.8 seconds.**
+**106.2 MB → 3.0 MB. Five 2x images, a 4K video, two SVGs and a Lottie file, in 21 seconds.**
 
 </div>
 
@@ -70,22 +70,23 @@ npm start
 ## Using the UI
 
 1. **Choose a folder.** A native folder dialog opens. Images (PNG, JPG, WebP, AVIF, TIFF), video (MP4, MOV, M4V, WebM), SVG and Lottie JSON at the top level of that folder are picked up.
-2. **Pick a format** for images. WebP is the right default for the web. Each option shows a short hint about when to use it.
-3. **Set limits** (optional). Max size in KB, max width in px, quality. The presets cover the common cases. Max width also applies to video; left empty, video is capped at 1920.
-4. **Clean up names** (optional). Add a project prefix and check the preview of the new names.
-5. **Video** (if the folder has any). Sharp, Balanced or Small, whether to make a WebM copy, whether to keep audio.
-6. **Optimize.** Results stream in with thumbnails and per-file savings; video shows live encoding progress. Files land in `<your folder>/optimized/`.
+2. **Check the settings.** One tab per file type, each showing how many such files the folder has:
+   - **Images.** Format (WebP is the right default), max size in KB, max width in px, quality, optional sharpening.
+   - **Video.** Sharp, Balanced or Small, max width (1920 unless you change it), whether to make a WebM copy, whether to keep audio.
+   - **SVG · Lottie.** Nothing to set.
+3. **Clean up names** (optional). Add a project prefix and check the preview of the new names.
+4. **Optimize.** One run handles every type. Results stream in with thumbnails and per-file savings; video shows live encoding progress. Files land in `<your folder>/optimized/`.
 
 Click any file name to compare it with the original. Video and Lottie play on both sides of the slider:
 
-<img src="docs/compare.png" alt="Before and after compare dialog with a draggable slider between the original 17.2 MB PNG and the optimized 396 KB WebP" width="100%">
+<img src="docs/compare.png" alt="Before and after compare dialog with a draggable slider between the original 21.4 MB PNG and the optimized 496 KB WebP" width="100%">
 
 Settings are remembered between sessions. The page works on any screen size and follows your system's light or dark theme.
 
 <details>
 <summary><b>Mobile and light theme</b></summary>
 <br>
-<img src="docs/mobile.png" alt="The interface on a phone-sized screen in light theme" width="320">
+<img src="docs/mobile.png" alt="The interface on a phone-sized screen in light theme, with the Video tab open" width="320">
 </details>
 
 ## Using the CLI
@@ -262,7 +263,7 @@ The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (v
 
 ## License
 
-[MIT](LICENSE). Screenshots show the image flow; the Video step was added after they were taken. Demo photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
+[MIT](LICENSE). Demo photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
 
 <div align="center">
 <br>

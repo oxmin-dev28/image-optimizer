@@ -169,6 +169,15 @@ dialog::backdrop{background:rgb(0 0 0 / .7);backdrop-filter:blur(4px)}
 .cmp-tag.l{left:.6rem}.cmp-tag.r{right:.6rem}
 #cmp-r{margin:.9rem 1rem 1rem;width:calc(100% - 2rem);--p:50%}
 .names{display:grid;gap:.75rem}
+.tabs{display:flex;gap:1.5rem;border-bottom:1px solid var(--line);margin-bottom:1.1rem}
+.tabs button{font:600 .875rem/1 var(--sans);padding:.35rem 0 .75rem;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);cursor:pointer;transition:color .2s}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent-ink)}
+.tabs button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:4px}
+.tabs small{font:500 11px var(--mono);color:var(--muted);margin-left:.4rem}
+.pane{display:grid;gap:1.25rem}
+.pane[hidden]{display:none}
+.pane .note b{color:var(--text)}
 .names .kb input{font-size:.95rem}
 .preview{list-style:none;padding:0;display:grid;gap:.3rem;font:500 11px/1.4 var(--mono);color:var(--muted)}
 .preview li{display:flex;gap:.5rem;min-width:0}
@@ -234,53 +243,96 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
       <div class="step">
         <span class="num">02</span>
         <div>
-          <h2 id="fmt-h">Output format</h2>
-          <div class="seg" role="radiogroup" aria-labelledby="fmt-h">
-            <label><input type="radio" name="format" value="webp" checked><span>WebP</span></label>
-            <label><input type="radio" name="format" value="avif"><span>AVIF</span></label>
-            <label><input type="radio" name="format" value="jpeg"><span>JPEG</span></label>
-            <label><input type="radio" name="format" value="png"><span>PNG</span></label>
-            <label><input type="radio" name="format" value="keep"><span>Keep</span></label>
+          <h2 id="set-h">Settings <span>· per file type, one run does them all</span></h2>
+          <div class="tabs" role="tablist" aria-labelledby="set-h">
+            <button type="button" role="tab" id="tab-img" aria-controls="pane-img" aria-selected="true">Images<small id="n-img"></small></button>
+            <button type="button" role="tab" id="tab-vid" aria-controls="pane-vid" aria-selected="false" tabindex="-1">Video<small id="n-vid"></small></button>
+            <button type="button" role="tab" id="tab-vec" aria-controls="pane-vec" aria-selected="false" tabindex="-1">SVG · Lottie<small id="n-vec"></small></button>
           </div>
-          <p class="note" id="fmt-note">Best default for the web. Keeps transparency.</p>
+          <div class="pane" role="tabpanel" id="pane-img" aria-labelledby="tab-img">
+            <div>
+              <h2 id="fmt-h">Output format</h2>
+              <div class="seg" role="radiogroup" aria-labelledby="fmt-h">
+                <label><input type="radio" name="format" value="webp" checked><span>WebP</span></label>
+                <label><input type="radio" name="format" value="avif"><span>AVIF</span></label>
+                <label><input type="radio" name="format" value="jpeg"><span>JPEG</span></label>
+                <label><input type="radio" name="format" value="png"><span>PNG</span></label>
+                <label><input type="radio" name="format" value="keep"><span>Keep</span></label>
+              </div>
+              <p class="note" id="fmt-note">Best default for the web. Keeps transparency.</p>
+            </div>
+            <div>
+              <h2>Limits <span>· optional</span></h2>
+              <div class="limits">
+                <div class="field">
+                  <span id="kb-l">Max size</span>
+                  <div class="kb"><input id="maxKb" type="number" min="1" inputmode="numeric" placeholder="none" aria-labelledby="kb-l"><small>KB</small></div>
+                  <div class="chips" data-for="maxKb">
+                    <button type="button" data-v="100" aria-pressed="false">100</button>
+                    <button type="button" data-v="200" aria-pressed="false">200</button>
+                    <button type="button" data-v="500" aria-pressed="false">500</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <span id="w-l">Max width</span>
+                  <div class="kb"><input id="maxWidth" type="number" min="1" inputmode="numeric" placeholder="none" aria-labelledby="w-l"><small>PX</small></div>
+                  <div class="chips" data-for="maxWidth">
+                    <button type="button" data-v="1920" aria-pressed="false">1920</button>
+                    <button type="button" data-v="2560" aria-pressed="false">2560</button>
+                    <button type="button" data-v="3840" aria-pressed="false">3840</button>
+                  </div>
+                </div>
+                <div class="field wide">
+                  <span id="q-l">Quality</span>
+                  <div class="q"><output id="qv" for="quality">80</output><small class="note" id="q-note">fixed</small></div>
+                  <input id="quality" type="range" min="30" max="100" value="80" aria-labelledby="q-l">
+                </div>
+              </div>
+              <p class="note">Width never upscales. 2560 covers retina for full-width sections.</p>
+            </div>
+            <div>
+              <label class="switch">
+                <span><h2 style="margin:0">Sharpen</h2><p>Mild. Brings back crispness lost to compression.</p></span>
+                <input id="sharpen" type="checkbox"><span class="t" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="pane" role="tabpanel" id="pane-vid" aria-labelledby="tab-vid" hidden>
+            <div>
+              <h2 id="vid-h">Quality</h2>
+            <div class="seg" role="radiogroup" aria-labelledby="vid-h" style="grid-template-columns:repeat(3,1fr)">
+              <label><input type="radio" name="crf" value="23"><span>Sharp</span></label>
+              <label><input type="radio" name="crf" value="26" checked><span>Balanced</span></label>
+              <label><input type="radio" name="crf" value="30"><span>Small</span></label>
+            </div>
+              <p class="note">MP4 always. Needs ffmpeg installed.</p>
+            </div>
+            <div class="field">
+              <span id="vw-l">Max width</span>
+              <div class="kb"><input id="vidWidth" type="number" min="1" inputmode="numeric" placeholder="1920" aria-labelledby="vw-l"><small>PX</small></div>
+              <div class="chips" data-for="vidWidth">
+                <button type="button" data-v="1280" aria-pressed="false">1280</button>
+                <button type="button" data-v="1920" aria-pressed="false">1920</button>
+                <button type="button" data-v="2560" aria-pressed="false">2560</button>
+              </div>
+            </div>
+            <label class="switch">
+              <span><h2 style="margin:0">WebM too</h2><p>Smaller VP9 copy next to the MP4. The slow half of the job.</p></span>
+              <input id="webm" type="checkbox" checked><span class="t" aria-hidden="true"></span>
+            </label>
+            <label class="switch">
+              <span><h2 style="margin:0">Keep audio</h2><p>Off for background video.</p></span>
+              <input id="audio" type="checkbox"><span class="t" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="pane" role="tabpanel" id="pane-vec" aria-labelledby="tab-vec" hidden>
+            <p class="note" style="margin:0">Nothing to set. <b>SVG</b> is cleaned with svgo; viewBox and title stay. <b>Lottie</b> is minified and also saved as .lottie.</p>
+          </div>
         </div>
       </div>
 
       <div class="step">
         <span class="num">03</span>
-        <div>
-          <h2>Limits <span>· optional</span></h2>
-          <div class="limits">
-            <div class="field">
-              <span id="kb-l">Max size</span>
-              <div class="kb"><input id="maxKb" type="number" min="1" inputmode="numeric" placeholder="none" aria-labelledby="kb-l"><small>KB</small></div>
-              <div class="chips" data-for="maxKb">
-                <button type="button" data-v="100" aria-pressed="false">100</button>
-                <button type="button" data-v="200" aria-pressed="false">200</button>
-                <button type="button" data-v="500" aria-pressed="false">500</button>
-              </div>
-            </div>
-            <div class="field">
-              <span id="w-l">Max width</span>
-              <div class="kb"><input id="maxWidth" type="number" min="1" inputmode="numeric" placeholder="none" aria-labelledby="w-l"><small>PX</small></div>
-              <div class="chips" data-for="maxWidth">
-                <button type="button" data-v="1920" aria-pressed="false">1920</button>
-                <button type="button" data-v="2560" aria-pressed="false">2560</button>
-                <button type="button" data-v="3840" aria-pressed="false">3840</button>
-              </div>
-            </div>
-            <div class="field wide">
-              <span id="q-l">Quality</span>
-              <div class="q"><output id="qv" for="quality">80</output><small class="note" id="q-note">fixed</small></div>
-              <input id="quality" type="range" min="30" max="100" value="80" aria-labelledby="q-l">
-            </div>
-          </div>
-          <p class="note">Width never upscales. 2560 covers retina for full-width sections. Video is capped at 1920 unless you set a width.</p>
-        </div>
-      </div>
-
-      <div class="step">
-        <span class="num">04</span>
         <div class="names">
           <label class="switch">
             <span><h2 style="margin:0">Clean up names</h2><p>Hero Image@2x.png → hero-image.webp</p></span>
@@ -292,32 +344,8 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
       </div>
 
       <div class="step">
-        <span class="num">05</span>
-        <div class="names">
-          <h2 id="vid-h" style="margin:0">Video <span>· if the folder has any</span></h2>
-          <div class="seg" role="radiogroup" aria-labelledby="vid-h" style="grid-template-columns:repeat(3,1fr)">
-            <label><input type="radio" name="crf" value="23"><span>Sharp</span></label>
-            <label><input type="radio" name="crf" value="26" checked><span>Balanced</span></label>
-            <label><input type="radio" name="crf" value="30"><span>Small</span></label>
-          </div>
-          <label class="switch">
-            <span><h2 style="margin:0">WebM too</h2><p>Smaller VP9 copy next to the MP4. The slow half of the job.</p></span>
-            <input id="webm" type="checkbox" checked><span class="t" aria-hidden="true"></span>
-          </label>
-          <label class="switch">
-            <span><h2 style="margin:0">Keep audio</h2><p>Off for background video.</p></span>
-            <input id="audio" type="checkbox"><span class="t" aria-hidden="true"></span>
-          </label>
-        </div>
-      </div>
-
-      <div class="step">
-        <span class="num">06</span>
+        <span class="num">04</span>
         <div>
-          <label class="switch">
-            <span><h2 style="margin:0">Sharpen</h2><p>Mild. Brings back crispness lost to compression.</p></span>
-            <input id="sharpen" type="checkbox"><span class="t" aria-hidden="true"></span>
-          </label>
           <button class="go" id="go" type="button" disabled><span id="go-t">Choose a folder first</span><span aria-hidden="true">→</span></button>
         </div>
       </div>
@@ -371,13 +399,13 @@ const SHOWABLE = /\.(png|jpe?g|webp|avif)$/i;
 let dir = '', count = 0, outDir = '', busy = false;
 
 const post = (p, data) => fetch(p, { method: 'POST', headers: { 'x-token': T, 'content-type': 'application/json' }, body: JSON.stringify(data || {}) });
-const size = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+const size = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b < 1024 ? b + ' B' : Math.round(b / 1024) + ' KB';
 const fmt = () => document.querySelector('input[name=format]:checked').value;
 const base = p => p.split(/[\\/]/).pop();
 const setStatus = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); $('status').classList.remove('win'); };
 const label = () => { $('go-t').textContent = count ? 'Optimize ' + count + (count === 1 ? ' file' : ' files') : 'Choose a folder first'; $('go').disabled = !count || busy; };
 const settings = () => ({ format: fmt(), maxKb: $('maxKb').value, maxWidth: $('maxWidth').value, quality: $('quality').value, sharpen: $('sharpen').checked, slug: $('slug').checked, prefix: $('prefix').value.trim(),
-  crf: document.querySelector('input[name=crf]:checked').value, webm: $('webm').checked, audio: $('audio').checked });
+  crf: document.querySelector('input[name=crf]:checked').value, vidWidth: $('vidWidth').value, webm: $('webm').checked, audio: $('audio').checked });
 
 // --- remembered settings (per browser; page works without them)
 const KEY = 'image-optimizer:settings';
@@ -386,7 +414,7 @@ function restore() {
   let o; try { o = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!o) return;
   const r = document.querySelector('input[name=format][value="' + o.format + '"]'); if (r) r.checked = true;
-  for (const k of ['maxKb', 'maxWidth', 'quality', 'prefix']) if (o[k] != null) $(k).value = o[k];
+  for (const k of ['maxKb', 'maxWidth', 'vidWidth', 'quality', 'prefix']) if (o[k] != null) $(k).value = o[k];
   $('sharpen').checked = !!o.sharpen; $('slug').checked = !!o.slug;
   const c = document.querySelector('input[name=crf][value="' + o.crf + '"]'); if (c) c.checked = true;
   $('webm').checked = o.webm !== false; $('audio').checked = !!o.audio;
@@ -401,7 +429,16 @@ const syncChips = () => {
 };
 document.querySelectorAll('input[name=format]').forEach(r => r.addEventListener('change', syncFmt));
 $('quality').addEventListener('input', syncQ);
-$('maxKb').addEventListener('input', syncChips); $('maxWidth').addEventListener('input', syncChips);
+$('maxKb').addEventListener('input', syncChips); $('maxWidth').addEventListener('input', syncChips); $('vidWidth').addEventListener('input', syncChips);
+
+// --- tabs: settings per file type
+const tabs = [...document.querySelectorAll('[role=tab]')];
+const showTab = t => tabs.forEach(b => { const on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $(b.getAttribute('aria-controls')).hidden = !on; });
+tabs.forEach((b, i) => {
+  b.onclick = () => showTab(b);
+  b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; showTab(n); n.focus(); } };
+});
+const setCounts = c => { for (const k of ['img', 'vid', 'vec']) $('n-' + k).textContent = c ? c[k] : ''; };
 document.querySelectorAll('.chips').forEach(c => c.onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const f = $(c.dataset.for); f.value = f.value === b.dataset.v ? '' : b.dataset.v; syncChips(); save();
@@ -417,7 +454,7 @@ $('pick').onclick = async () => {
     if (!r.ok) throw new Error(await r.text());
     const j = await r.json();
     if (!j.dir) return;
-    dir = j.dir; count = j.count;
+    dir = j.dir; count = j.count; setCounts(j.counts);
     $('dir').innerHTML = '<strong></strong>';
     $('dir').firstChild.textContent = base(dir) + ' — ' + count + (count === 1 ? ' file' : ' files');
     $('dir').append(dir);

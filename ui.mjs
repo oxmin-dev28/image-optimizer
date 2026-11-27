@@ -74,10 +74,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/pick') {
       const dir = await pickFolder().catch(e => { if (/-128|cancel/i.test(e.message)) return ''; throw e; });
-      const count = dir ? (await plan([dir], 'webp')).length + (await planMedia([dir])).length : 0;
+      const media = dir ? await planMedia([dir]) : [];
+      const counts = { img: dir ? (await plan([dir], 'webp')).length : 0, vid: media.filter(t => /\.(mp4|mov|m4v|webm)$/i.test(t.src)).length };
+      counts.vec = media.length - counts.vid; // SVG + Lottie
+      const count = counts.img + media.length;
       if (dir) picked = path.resolve(dir);
       res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify({ dir, count }));
+      return res.end(JSON.stringify({ dir, count, counts }));
     }
     if (url.pathname === '/preview') { // exact names the run will produce, from the same plan()
       const o = JSON.parse(await body(req));
@@ -101,7 +104,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/x-ndjson' }); // one JSON object per line
       const send = (line, err, info) => res.write(JSON.stringify(info) + '\n');
       await run(tasks, o, send);
-      await runMedia([o.dir], { maxWidth: o.maxWidth, slug: o.slug, prefix: o.prefix, crf: o.crf, audio: !!o.audio, webm: o.webm !== false }, // video, SVG, Lottie; width defaults to 1920
+      await runMedia([o.dir], { maxWidth: o.vidWidth, slug: o.slug, prefix: o.prefix, crf: o.crf, audio: !!o.audio, webm: o.webm !== false }, // video, SVG, Lottie; video width defaults to 1920
         send, p => res.write(JSON.stringify(p) + '\n'));
       return res.end(JSON.stringify({ type: 'done', outDir: path.join(picked, 'optimized') }) + '\n');
     }
