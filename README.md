@@ -2,9 +2,9 @@
 
 # Image Optimizer
 
-**Pick a folder, set a size budget, get web-ready images. Locally, in seconds.**
+**Pick a folder, set a size budget, get web-ready assets. Locally, in seconds.**
 
-Compress, resize and rename whole folders to WebP, AVIF, JPEG or PNG.
+Compress, resize and rename whole folders of images, video, SVG and Lottie.
 No uploads, no quota, no account. Originals are never touched.
 
 ![Node](https://img.shields.io/badge/node-%E2%89%A518.17-3c873a?style=flat-square)
@@ -39,7 +39,8 @@ Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libima
 - **Max width.** Caps width without ever upscaling. Usually saves more than lowering quality does.
 - **Five output modes.** WebP (default), AVIF, JPEG, PNG, or keep each file's format.
 - **Clean names.** `Hero Image@2x.png` becomes `acme-hero-image.webp`. Optional project prefix, live preview before you run.
-- **Before / after compare.** Click any result to drag a slider between the original and the output, at fit size or 100 %.
+- **Video, SVG and Lottie too.** Video becomes MP4 + WebM + a poster, SVG goes through svgo, Lottie is minified and packed as `.lottie`. Same folder, same button.
+- **Before / after compare.** Click any result to drag a slider between the original and the output, at fit size or 100 %. Works for images, SVG, playing video and playing Lottie.
 - **Never bigger.** In "keep" mode, a file that can't get smaller is copied as is.
 - **Fast.** Four images in parallel. About 0.5 s per 1080p image.
 - **Two interfaces.** A browser UI for people, a CLI for scripts and AI agents.
@@ -47,7 +48,7 @@ Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libima
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 18.17 or newer.
+You need [Node.js](https://nodejs.org) 18.17 or newer. Video also needs [ffmpeg](https://ffmpeg.org) in your PATH (`brew install ffmpeg` or `winget install ffmpeg`); everything else works without it.
 
 **Open the UI** (no install, runs straight from GitHub):
 
@@ -68,13 +69,14 @@ npm start
 
 ## Using the UI
 
-1. **Choose a folder.** A native folder dialog opens. All PNG, JPG, WebP, AVIF and TIFF files at the top level of that folder are picked up.
-2. **Pick a format.** WebP is the right default for the web. Each option shows a short hint about when to use it.
-3. **Set limits** (optional). Max size in KB, max width in px, quality. The presets cover the common cases.
+1. **Choose a folder.** A native folder dialog opens. Images (PNG, JPG, WebP, AVIF, TIFF), video (MP4, MOV, M4V, WebM), SVG and Lottie JSON at the top level of that folder are picked up.
+2. **Pick a format** for images. WebP is the right default for the web. Each option shows a short hint about when to use it.
+3. **Set limits** (optional). Max size in KB, max width in px, quality. The presets cover the common cases. Max width also applies to video; left empty, video is capped at 1920.
 4. **Clean up names** (optional). Add a project prefix and check the preview of the new names.
-5. **Optimize.** Results stream in with thumbnails and per-file savings. Files land in `<your folder>/optimized/`.
+5. **Video** (if the folder has any). Sharp, Balanced or Small, whether to make a WebM copy, whether to keep audio.
+6. **Optimize.** Results stream in with thumbnails and per-file savings; video shows live encoding progress. Files land in `<your folder>/optimized/`.
 
-Click any file name to compare it with the original:
+Click any file name to compare it with the original. Video and Lottie play on both sides of the slider:
 
 <img src="docs/compare.png" alt="Before and after compare dialog with a draggable slider between the original 17.2 MB PNG and the optimized 396 KB WebP" width="100%">
 
@@ -192,6 +194,12 @@ Use **PNG**. It's palette-quantized like TinyPNG, so it stays sharp with transpa
 ### Projects under NDA
 The whole point: images never leave your laptop. No upload, no third-party retention policy to explain to a client.
 
+### Background video for a hero
+A 15 s 4K loop from the designer is 4 MB at best and often 40. Drop it in the folder: you get a 1920 px MP4 and WebM at about a quarter of the size, muted, plus a poster image to show while it loads.
+
+### SVG and Lottie straight from Figma or After Effects
+Exports carry editor metadata and ten-digit coordinates. The same run strips them: 30–40 % off a typical illustration SVG, about 45 % off a Lottie file as `.lottie`.
+
 ### AI agents and automation
 The CLI is plain arguments in, one line per image out, and a non-zero exit code on failure. Claude, Cursor or a CI job can call it directly.
 
@@ -213,6 +221,7 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 - **Size budget:** a binary search over quality, from 30 up to your quality setting, about 5 encodes per image. It keeps the highest quality that fits.
 - **Pipeline per image:** EXIF orientation fix → optional resize → optional sharpen → encode → write.
 - **Parallel:** 4 images at a time, which matches Node's default thread pool.
+- **Video** goes through your local ffmpeg: H.264 (`-preset slow`, `faststart`) and VP9, constant quality instead of a bitrate. **SVG** goes through [svgo](https://svgo.dev). **Lottie** numbers are rounded to 3 decimals, and the result is zipped into a `.lottie` container.
 - **The UI** is a tiny local server (Node's built-in `http`, no frameworks) plus one HTML page with no build step and no external requests.
 
 **Benchmarks** on a 12-core Mac:
@@ -222,13 +231,14 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 | 8 photos, 3840 × 2400 PNG, 102.9 MB total → WebP, 1920 px, 500 KB budget | 6.8 s |
 | 100 images, 1920 × 1080 → WebP, 200 KB budget | 47 s |
 | One 2880 × 1600 image → AVIF with a budget | ~18 s (AVIF is slow and uses all cores) |
+| One 15 s 4K video → 1920 px MP4 + WebM + poster | ~8 s |
 
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only. Nothing on your network can reach it.
 - Each launch generates a random token. Other websites open in your browser can't call the local API.
 - Requests with a foreign `Host` header are rejected, which blocks DNS rebinding.
-- The preview endpoint only serves files from the folder you picked and its `optimized/` subfolder.
+- The preview endpoint only serves files from the folder you picked and its `optimized/` subfolder, with a sandbox policy so an SVG can't run scripts.
 - "Open folder" can only open a folder named `optimized`.
 
 ## Limitations
@@ -252,7 +262,7 @@ The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (v
 
 ## License
 
-[MIT](LICENSE). Demo photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
+[MIT](LICENSE). Screenshots show the image flow; the Video step was added after they were taken. Demo photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
 
 <div align="center">
 <br>
