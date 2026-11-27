@@ -1,6 +1,6 @@
 {
   "name": "image-optimizer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Local image, video, SVG and Lottie optimizer for web projects. Compress, resize and rename whole folders with a size budget. Nothing leaves your machine.",
   "type": "module",
   "bin": {
@@ -37,6 +37,7 @@
   "author": "Vlad Lypystii",
   "license": "MIT",
   "dependencies": {
+    "lottie-web": "^5.13.0",
     "sharp": "^0.35.5",
     "svgo": "^4.1.0"
   }

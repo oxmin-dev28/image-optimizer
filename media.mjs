@@ -4,7 +4,7 @@
 //   video (.mp4 .mov .m4v .webm) → name.mp4 (H.264) + name.webm (VP9) + name-poster.webp   needs ffmpeg in PATH
 //   .svg                         → name.svg (svgo)
 //   Lottie .json                 → name.json (minified) + name.lottie (dotLottie)
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify, parseArgs } from 'node:util';
 import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
 import { deflateRawSync } from 'node:zlib';
@@ -59,20 +59,31 @@ export const dotLottie = (json, id) => zip([
 ]);
 
 // ---------- video ----------
-// o: { maxWidth, crf, audio, webm }. Returns the written files.
-export async function optimizeVideo(src, dir, name, o = {}) {
+// Runs one ffmpeg encode and reports 0–99 % from its -progress stream (needs the duration; 0 = no reports).
+const encodeVideo = (src, args, dur, onPct) => new Promise((ok, fail) => {
+  const p = spawn('ffmpeg', ['-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', '-i', src, ...args]);
+  let err = '';
+  p.stdout.on('data', d => { const us = /out_time_us=(\d+)/.exec(d); if (us && dur) onPct(Math.min(99, Math.round(us[1] / 1e4 / dur))); });
+  p.stderr.on('data', d => (err += d));
+  p.on('error', fail);
+  p.on('close', code => (code ? fail(new Error(err.trim() || `ffmpeg exited with ${code}`)) : ok()));
+});
+
+// o: { maxWidth, crf, audio, webm }. onProgress(stage, pct) while encoding. Returns the written files.
+export async function optimizeVideo(src, dir, name, o = {}, onProgress = () => {}) {
   const crf = Number(o.crf) || 26; // ponytail: fixed CRF, no size budget; add a two-pass --max-mb if a hard limit is ever needed
   const scale = `scale='min(${Number(o.maxWidth) || 1920},iw)':-2`; // never upscales; -2 keeps height even for H.264
   const ff = args => sh('ffmpeg', ['-y', '-v', 'error', '-i', src, ...args], { maxBuffer: 256 << 20, encoding: 'buffer' });
+  const dur = Number((await sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]).catch(() => ({ stdout: '' }))).stdout) || 0;
   const out = [];
   const mp4 = path.join(dir, name + '.mp4');
-  await ff(['-vf', scale, '-c:v', 'libx264', '-crf', crf, '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-    ...(o.audio ? ['-c:a', 'aac', '-b:a', '128k'] : ['-an']), mp4]);
+  await encodeVideo(src, ['-vf', scale, '-c:v', 'libx264', '-crf', crf, '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    ...(o.audio ? ['-c:a', 'aac', '-b:a', '128k'] : ['-an']), mp4], dur, p => onProgress('mp4', p));
   out.push(mp4);
   if (o.webm !== false) {
     const webm = path.join(dir, name + '.webm');
-    await ff(['-vf', scale, '-c:v', 'libvpx-vp9', '-crf', crf + 8, '-b:v', '0', '-row-mt', '1', // VP9's CRF scale sits ~8 above x264's
-      ...(o.audio ? ['-c:a', 'libopus', '-b:a', '96k'] : ['-an']), webm]);
+    await encodeVideo(src, ['-vf', scale, '-c:v', 'libvpx-vp9', '-crf', crf + 8, '-b:v', '0', '-row-mt', '1', // VP9's CRF scale sits ~8 above x264's
+      ...(o.audio ? ['-c:a', 'libopus', '-b:a', '96k'] : ['-an']), webm], dur, p => onProgress('webm', p));
     out.push(webm);
   }
   const { stdout: frame } = await ff(['-frames:v', '1', '-vf', scale, '-f', 'image2pipe', '-c:v', 'png', '-']);
@@ -97,7 +108,8 @@ export async function expand(inputs, out = 'optimized') {
 }
 
 // log(line, isError, info) per file; info is for the UI (same contract as optimize.mjs).
-export async function run(inputs, o = {}, log = (l, err) => (err ? console.error : console.log)(l)) {
+// progress({ type: 'progress', src, stage, pct }) while a video encodes.
+export async function run(inputs, o = {}, log = (l, err) => (err ? console.error : console.log)(l), progress = () => {}) {
   const prefix = o.prefix ? slugify(o.prefix) : '';
   const used = new Set();
   const r = { totalIn: 0, totalOut: 0, done: 0, failed: 0 };
@@ -116,7 +128,7 @@ export async function run(inputs, o = {}, log = (l, err) => (err ? console.error
 
       if (kind === 'video') {
         await mkdir(t.dir, { recursive: true });
-        for (const f of await optimizeVideo(t.src, t.dir, name, o)) files.push([f, (await stat(f)).size]);
+        for (const f of await optimizeVideo(t.src, t.dir, name, o, (stage, pct) => progress({ type: 'progress', src: t.src, stage, pct }))) files.push([f, (await stat(f)).size]);
       } else {
         const text = await readFile(t.src, 'utf8');
         if (ext === '.svg') {
@@ -135,7 +147,9 @@ export async function run(inputs, o = {}, log = (l, err) => (err ? console.error
       const poster = files.find(([f]) => f.endsWith('-poster.webp'))?.[0];
       r.totalIn += inBytes; r.totalOut += best; r.done++;
       log(`${t.src}\t${kb(inBytes)} → ` + files.map(([f, b]) => `${path.basename(f)} ${kb(b)}`).join(', ') + ` (-${pct}%)`, false,
-        { type: 'file', src: t.src, file, inBytes, outBytes: best, pct, thumb: poster || (ext === '.svg' ? file : ''),
+        { type: 'file', kind: kind === 'video' ? 'video' : ext === '.svg' ? 'svg' : 'lottie', src: t.src, file, inBytes, outBytes: best, pct,
+          thumb: poster || (ext === '.svg' ? file : ''), // what the UI shows in the row
+          play: ext === '.json' ? path.join(t.dir, name + '.json') : file, // what the UI compares against src (browsers can't open .lottie directly)
           also: files.filter(([f]) => f !== file).map(([f]) => (f === poster ? 'poster' : path.extname(f).slice(1))) });
     } catch (e) {
       r.failed++;
@@ -171,7 +185,10 @@ Lottie → minified .json + .lottie
 A folder's files go to <folder>/optimized/. Originals are never touched.`);
     process.exit(o.help ? 0 : 1);
   }
-  const r = await run(positionals, { maxWidth: o['max-width'], crf: o.crf, audio: o.audio, webm: !o['no-webm'], slug: o.slug, prefix: o.prefix, out: o.out });
+  const tty = process.stderr.isTTY;
+  const r = await run(positionals, { maxWidth: o['max-width'], crf: o.crf, audio: o.audio, webm: !o['no-webm'], slug: o.slug, prefix: o.prefix, out: o.out },
+    (l, err) => { if (tty) process.stderr.write('\r\x1b[K'); (err ? console.error : console.log)(l); },
+    p => tty && process.stderr.write(`\r\x1b[K${path.basename(p.src)} · ${p.stage} ${p.pct}%`));
   if (!r.done && !r.failed) { console.error('no video, SVG or Lottie files found'); process.exit(1); }
   console.log(`${r.done} done${r.failed ? `, ${r.failed} failed` : ''}: ${kb(r.totalIn)} → ${kb(r.totalOut)} (-${Math.round(100 - r.totalOut / r.totalIn * 100)}%, smallest output per file)`);
   process.exit(r.failed ? 1 : 0);

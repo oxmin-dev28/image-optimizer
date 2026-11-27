@@ -135,7 +135,7 @@ The exit code is `1` if any image failed, so it works in scripts and CI.
 
 ## Video, SVG and Lottie
 
-The same idea for the rest of a page's weight. The UI picks these files up from the same folder automatically; the CLI is a separate command.
+The same idea for the rest of a page's weight. The UI picks these files up from the same folder automatically, with video quality, WebM and audio switches, live encoding progress, and the same before / after compare: two synced videos, two SVGs or two playing Lottie animations. The CLI is a separate command.
 
 ```bash
 npx -p github:oxmin-dev28/image-optimizer optimize-media [options] <folders | files...>
@@ -235,7 +235,7 @@ If a file reports **over the size limit even at quality 30**, the limit is too t
 
 - Only the top level of a folder is processed. Subfolders are skipped.
 - The native folder dialog works on macOS and Windows. On Linux, use the CLI.
-- Browsers can't display TIFF, so TIFF sources have no compare view. They still get optimized.
+- Browsers can't display TIFF, so TIFF sources have no compare view. They still get optimized. The same goes for video codecs your browser can't play, such as ProRes `.mov`: the compare shows only the optimized side.
 - Video has no size budget yet, only `--crf`. Images embedded inside a Lottie file are not recompressed.
 - No AI upscaling. If a source is too small, ask for a bigger one.
 - Port `4747` is used so your settings persist. If it's busy, a random port is used and settings won't carry over for that session.
@@ -248,7 +248,7 @@ npm test      # size budget, max width, naming, media
 npm start     # UI
 ```
 
-The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (video, SVG and Lottie CLI), `ui.mjs` (local server) and `page.html` (the interface). Dependencies: sharp and svgo.
+The project is four files: `optimize.mjs` (image engine and CLI), `media.mjs` (video, SVG and Lottie CLI), `ui.mjs` (local server) and `page.html` (the interface). Dependencies: sharp, svgo and lottie-web (only for Lottie previews in the UI).
 
 ## License
 

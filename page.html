@@ -156,9 +156,12 @@ dialog::backdrop{background:rgb(0 0 0 / .7);backdrop-filter:blur(4px)}
 .cmp-tools button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 .cmp-stage{flex:1;overflow:auto;display:grid;place-items:center;background:repeating-conic-gradient(var(--raise) 0 25%,var(--panel) 0 50%) 0 0/16px 16px;min-height:0}
 .cmp-inner{position:relative;line-height:0;cursor:ew-resize;touch-action:none;user-select:none}
-.cmp-inner img{display:block;max-width:calc(min(72rem,100vw - 2rem) - 2px);max-height:calc(100vh - 9rem);-webkit-user-drag:none}
+.cmp-inner .m{display:block;max-width:calc(min(72rem,100vw - 2rem) - 2px);max-height:calc(100vh - 9rem);-webkit-user-drag:none}
 .cmp-stage.zoom{place-items:start}
-.cmp-stage.zoom img{max-width:none;max-height:none}
+.cmp-stage.zoom .m{max-width:none;max-height:none}
+.cmp-inner div.m,.cmp-inner img.vec{width:min(44rem,100vw - 2rem)}
+.cmp-inner div.m svg{display:block}
+.th div{width:100%;height:100%}
 .cmp-inner #cmp-a{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
 .cmp-inner #cmp-b{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(0 0 0 var(--x,50%))} /* both clipped: transparent images don't show through each other */
 .cmp-line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}
@@ -290,6 +293,26 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
 
       <div class="step">
         <span class="num">05</span>
+        <div class="names">
+          <h2 id="vid-h" style="margin:0">Video <span>· if the folder has any</span></h2>
+          <div class="seg" role="radiogroup" aria-labelledby="vid-h" style="grid-template-columns:repeat(3,1fr)">
+            <label><input type="radio" name="crf" value="23"><span>Sharp</span></label>
+            <label><input type="radio" name="crf" value="26" checked><span>Balanced</span></label>
+            <label><input type="radio" name="crf" value="30"><span>Small</span></label>
+          </div>
+          <label class="switch">
+            <span><h2 style="margin:0">WebM too</h2><p>Smaller VP9 copy next to the MP4. The slow half of the job.</p></span>
+            <input id="webm" type="checkbox" checked><span class="t" aria-hidden="true"></span>
+          </label>
+          <label class="switch">
+            <span><h2 style="margin:0">Keep audio</h2><p>Off for background video.</p></span>
+            <input id="audio" type="checkbox"><span class="t" aria-hidden="true"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">06</span>
         <div>
           <label class="switch">
             <span><h2 style="margin:0">Sharpen</h2><p>Mild. Brings back crispness lost to compression.</p></span>
@@ -331,8 +354,8 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
   </div>
   <div class="cmp-stage" id="cmp-stage">
     <div class="cmp-inner" id="cmp-inner">
-      <img id="cmp-a" alt="Original">
-      <img id="cmp-b" alt="Optimized">
+      <img id="cmp-a" class="m" alt="Original">
+      <img id="cmp-b" class="m" alt="Optimized">
       <span class="cmp-line" id="cmp-line" aria-hidden="true"></span>
       <span class="cmp-tag l" id="cmp-la"></span><span class="cmp-tag r" id="cmp-lb"></span>
     </div>
@@ -340,6 +363,7 @@ footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;paddin
   <input type="range" id="cmp-r" min="0" max="100" value="50" aria-label="Compare position: original left, optimized right">
 </dialog>
 
+<script src="/lottie.js"></script>
 <script>
 const T = '__TOKEN__', $ = id => document.getElementById(id);
 const NOTES = { webp: 'Best default for the web. Keeps transparency.', avif: 'Smallest files, ~5× slower. Keeps transparency.', jpeg: 'Photos only. Transparency becomes white.', png: 'For UI, logos and flat graphics. Palette-quantized.', keep: 'Same format as each source. Never larger than the original.' };
@@ -352,7 +376,8 @@ const fmt = () => document.querySelector('input[name=format]:checked').value;
 const base = p => p.split(/[\\/]/).pop();
 const setStatus = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); $('status').classList.remove('win'); };
 const label = () => { $('go-t').textContent = count ? 'Optimize ' + count + (count === 1 ? ' file' : ' files') : 'Choose a folder first'; $('go').disabled = !count || busy; };
-const settings = () => ({ format: fmt(), maxKb: $('maxKb').value, maxWidth: $('maxWidth').value, quality: $('quality').value, sharpen: $('sharpen').checked, slug: $('slug').checked, prefix: $('prefix').value.trim() });
+const settings = () => ({ format: fmt(), maxKb: $('maxKb').value, maxWidth: $('maxWidth').value, quality: $('quality').value, sharpen: $('sharpen').checked, slug: $('slug').checked, prefix: $('prefix').value.trim(),
+  crf: document.querySelector('input[name=crf]:checked').value, webm: $('webm').checked, audio: $('audio').checked });
 
 // --- remembered settings (per browser; page works without them)
 const KEY = 'image-optimizer:settings';
@@ -363,6 +388,8 @@ function restore() {
   const r = document.querySelector('input[name=format][value="' + o.format + '"]'); if (r) r.checked = true;
   for (const k of ['maxKb', 'maxWidth', 'quality', 'prefix']) if (o[k] != null) $(k).value = o[k];
   $('sharpen').checked = !!o.sharpen; $('slug').checked = !!o.slug;
+  const c = document.querySelector('input[name=crf][value="' + o.crf + '"]'); if (c) c.checked = true;
+  $('webm').checked = o.webm !== false; $('audio').checked = !!o.audio;
 }
 
 // --- controls
@@ -425,8 +452,10 @@ function cell(li, cls, text, tag) { const s = document.createElement(tag || 'spa
 function addFile(f) {
   const li = row();
   const th = cell(li, 'th', ''), im = new Image();
-  im.alt = ''; im.decoding = 'async'; im.onload = () => im.classList.add('ld'); if (f.thumb !== '') im.src = img(f.thumb || f.file) + '&thumb'; th.append(im);
-  const name = cell(li, 'n', base(f.file) + (f.also?.length ? ' + ' + f.also.join(' + ') : ''), SHOWABLE.test(f.file) && SHOWABLE.test(f.src) ? 'button' : 'span');
+  im.alt = ''; im.decoding = 'async'; im.onload = () => im.classList.add('ld');
+  if (f.kind === 'lottie') lottieIn(th.appendChild(document.createElement('div')), f.play, false);
+  else { im.src = img(f.thumb || f.file) + '&thumb'; th.append(im); }
+  const name = cell(li, 'n', base(f.file) + (f.also?.length ? ' + ' + f.also.join(' + ') : ''), f.kind || (SHOWABLE.test(f.file) && SHOWABLE.test(f.src)) ? 'button' : 'span');
   if (f.dims) name.title = f.dims + ' · q' + f.q;
   if (name.tagName === 'BUTTON') { name.type = 'button'; name.onclick = () => openCompare(f); }
   cell(li, 's', size(f.inBytes) + ' → ' + size(f.outBytes));
@@ -457,6 +486,7 @@ $('go').onclick = async () => {
         const m = JSON.parse(l);
         if (m.type === 'error') throw new Error(m.error);
         if (m.type === 'done') { outDir = m.outDir; continue; }
+        if (m.type === 'progress') { setStatus('Encoding ' + base(m.src) + ' · ' + m.stage + ' ' + m.pct + '%'); continue; }
         n++;
         if (m.type === 'file') { bIn += m.inBytes; bOut += m.outBytes; addFile(m); }
         else { failed++; const li = row('fail'); cell(li, 'th', ''); cell(li, 'n', base(m.src)); cell(li, 's', m.error); cell(li, 'p', 'fail'); }
@@ -494,12 +524,35 @@ function finale(saved, n, secs) {
 const img = p => '/img?t=' + T + '&p=' + encodeURIComponent(p) + '&v=' + Date.now();
 const setX = v => { $('cmp-inner').style.setProperty('--x', v + '%'); $('cmp-r').value = v; $('cmp-r').style.setProperty('--p', v + '%'); };
 function openCompare(f) {
-  $('cmp-t').textContent = base(f.src) + ' → ' + base(f.file) + '  ·  ' + f.dims;
+  $('cmp-t').textContent = base(f.src) + ' → ' + base(f.file) + (f.dims ? '  ·  ' + f.dims : '');
   $('cmp-la').textContent = 'Original · ' + size(f.inBytes);
   $('cmp-lb').textContent = 'Optimized · ' + size(f.outBytes);
-  $('cmp-a').src = img(f.src); $('cmp-b').src = img(f.file);
+  const a = side('cmp-a', f.kind, f.src, 'Original'), b = side('cmp-b', f.kind, f.play || f.file, 'Optimized');
+  if (f.kind === 'video') {
+    a.ontimeupdate = () => { if (Math.abs(b.currentTime - a.currentTime) > .15) b.currentTime = a.currentTime; }; // keep the two in step
+    a.onerror = () => { $('cmp-la').textContent = "Original can't play in this browser"; setX(0); }; // e.g. ProRes or HEVC .mov
+  }
   setX(50); $('cmp').showModal();
 }
+// One side of the compare: <img>, a muted looping <video>, or a Lottie player.
+let anims = [];
+function side(id, kind, src, alt) {
+  const el = document.createElement(kind === 'video' ? 'video' : kind === 'lottie' ? 'div' : 'img');
+  el.id = id; el.className = 'm' + (kind === 'svg' ? ' vec' : '');
+  if (kind === 'video') { el.muted = el.loop = el.playsInline = el.autoplay = true; el.src = img(src); }
+  else if (kind === 'lottie') lottieIn(el, src, true);
+  else if (src) { el.alt = alt; el.src = img(src); }
+  $(id).replaceWith(el); return el;
+}
+async function lottieIn(el, src, play) {
+  try {
+    const data = await (await fetch(img(src))).json();
+    el.style.aspectRatio = data.w + ' / ' + data.h;
+    const an = lottie.loadAnimation({ container: el, renderer: 'svg', loop: true, autoplay: play, animationData: data });
+    if (play) anims.push(an); else an.goToAndStop(Math.floor(an.totalFrames / 2), true); // list rows show a still from the middle
+  } catch {}
+}
+$('cmp').addEventListener('close', () => { anims.forEach(a => a.destroy()); anims = []; side('cmp-a'); side('cmp-b'); }); // stops video and Lottie
 $('cmp-r').addEventListener('input', e => setX(e.target.value));
 $('cmp-inner').addEventListener('pointerdown', e => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); });
 $('cmp-inner').addEventListener('pointermove', e => { if (e.buttons) drag(e); });

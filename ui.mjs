@@ -4,6 +4,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { readFileSync, createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +14,9 @@ import { expand as planMedia, run as runMedia } from './media.mjs';
 
 const sh = promisify(execFile);
 const PAGE = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
-const IMG_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif' }; // tiff: browsers can't show it
+const LOTTIE_JS = createRequire(import.meta.url).resolve('lottie-web/build/player/lottie.min.js'); // player for Lottie previews, served locally
+const IMG_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', // tiff: browsers can't show it
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 let picked = ''; // the one folder /img may serve from (plus its optimized/)
 const token = randomBytes(16).toString('hex'); // other sites in the browser can't call the API without it
 
@@ -40,19 +43,32 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(PAGE.replace('__TOKEN__', token));
   }
+  if (req.method === 'GET' && url.pathname === '/lottie.js') {
+    res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=86400' });
+    return createReadStream(LOTTIE_JS).pipe(res);
+  }
   if (req.method === 'GET' && url.pathname === '/img' && url.searchParams.get('t') === token) { // for the before/after compare
     const file = path.resolve(url.searchParams.get('p') || '');
-    const ext = path.extname(file).toLowerCase();
-    const ok = [picked, path.join(picked, 'optimized')].includes(path.dirname(file))
-      && (IMG_TYPES[ext] || (ext === '.svg' && url.searchParams.has('thumb'))); // svg only ever leaves as a rasterized thumb
+    const ok = [picked, path.join(picked, 'optimized')].includes(path.dirname(file)) && IMG_TYPES[path.extname(file).toLowerCase()];
     if (!picked || !ok) { res.writeHead(403); return res.end(); }
     if (url.searchParams.has('thumb')) { // 96px preview for list rows instead of the full image
       return sharp(file).rotate().resize(96, 96, { fit: 'cover' }).webp({ quality: 70 }).toBuffer()
         .then(b => { res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'no-store' }); res.end(b); })
         .catch(() => { res.writeHead(404); res.end(); });
     }
-    return createReadStream(file).on('error', () => { res.writeHead(404); res.end(); })
-      .once('open', () => res.writeHead(200, { 'content-type': ok, 'cache-control': 'no-store' })).pipe(res);
+    const size = (await stat(file).catch(() => null))?.size;
+    if (size == null) { res.writeHead(404); return res.end(); }
+    const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || ''); // <video> needs ranges to seek and loop
+    let start = 0, end = size - 1;
+    if (range && (range[1] || range[2])) {
+      start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      if (range[1] && range[2]) end = Math.min(Number(range[2]), size - 1);
+      if (start > end) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+    }
+    res.writeHead(range ? 206 : 200, { 'content-type': ok, 'cache-control': 'no-store', 'accept-ranges': 'bytes', 'content-length': end - start + 1,
+      'content-security-policy': 'sandbox', // an SVG opened directly can't run scripts on this origin
+      ...(range && { 'content-range': `bytes ${start}-${end}/${size}` }) });
+    return createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
   }
   if (req.method !== 'POST' || req.headers['x-token'] !== token) { res.writeHead(403); return res.end(); }
   try {
@@ -85,7 +101,8 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/x-ndjson' }); // one JSON object per line
       const send = (line, err, info) => res.write(JSON.stringify(info) + '\n');
       await run(tasks, o, send);
-      await runMedia([o.dir], { maxWidth: o.maxWidth, slug: o.slug, prefix: o.prefix }, send); // video, SVG, Lottie; width defaults to 1920
+      await runMedia([o.dir], { maxWidth: o.maxWidth, slug: o.slug, prefix: o.prefix, crf: o.crf, audio: !!o.audio, webm: o.webm !== false }, // video, SVG, Lottie; width defaults to 1920
+        send, p => res.write(JSON.stringify(p) + '\n'));
       return res.end(JSON.stringify({ type: 'done', outDir: path.join(picked, 'optimized') }) + '\n');
     }
     res.writeHead(404); res.end();
