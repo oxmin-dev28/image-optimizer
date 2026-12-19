@@ -62,15 +62,24 @@ Image Optimizer runs the same encoders those tools use (libwebp, mozjpeg, libima
 
 You need [Node.js](https://nodejs.org) 18.17 or newer. Video also needs [ffmpeg](https://ffmpeg.org) in your PATH (`brew install ffmpeg` or `winget install ffmpeg`). Everything else works without it.
 
-**Open the UI** (no install, runs straight from GitHub):
+**Open the UI** (no install):
 
 ```bash
-npx github:oxmin-dev28/image-optimizer
+npx web-asset-optimizer
 ```
 
 The page opens in your browser at `http://127.0.0.1:4747`. Stop it with `Ctrl+C` in the terminal.
 
 **Or install it once and keep it:**
+
+```bash
+npm install -g web-asset-optimizer
+image-optimizer      # the UI
+optimize-images      # images CLI
+optimize-media       # video, SVG and Lottie CLI
+```
+
+**Or run it from source:**
 
 ```bash
 git clone https://github.com/oxmin-dev28/image-optimizer.git
@@ -103,12 +112,12 @@ Settings are remembered between sessions. The page works on any screen size and 
 
 ## Using the CLI
 
-Two commands, one per engine. Inside a cloned repo, `node optimize.mjs` and `node media.mjs` do the same. Both exit with `1` if any file failed, so they work in scripts and CI.
+Two commands, one per engine. After `npm install -g web-asset-optimizer` they are on your PATH; inside a cloned repo, `node optimize.mjs` and `node media.mjs` do the same. Both exit with `1` if any file failed, so they work in scripts and CI.
 
 ### Images: `optimize-images`
 
 ```bash
-npx -p github:oxmin-dev28/image-optimizer optimize-images [options] <folders | files | urls...>
+npx -p web-asset-optimizer optimize-images [options] <folders | files | urls...>
 ```
 
 ```bash
@@ -149,7 +158,7 @@ optimized/acme-team-offsite.webp     17740KB → 396KB (-98%, q80, 3840x2400→1
 ### Video, SVG and Lottie: `optimize-media`
 
 ```bash
-npx -p github:oxmin-dev28/image-optimizer optimize-media [options] <folders | files...>
+npx -p web-asset-optimizer optimize-media [options] <folders | files...>
 ```
 
 ```bash

@@ -1,9 +1,10 @@
 {
-  "name": "image-optimizer",
+  "name": "web-asset-optimizer",
   "version": "1.3.0",
   "description": "Local image, video, SVG and Lottie optimizer for web projects. Compress, resize and rename whole folders with a size budget. Nothing leaves your machine.",
   "type": "module",
   "bin": {
+    "web-asset-optimizer": "ui.mjs",
     "image-optimizer": "ui.mjs",
     "optimize-images": "optimize.mjs",
     "optimize-media": "media.mjs"
@@ -32,10 +33,21 @@
     "tinypng-alternative",
     "video",
     "svg",
-    "lottie"
+    "lottie",
+    "cli",
+    "local",
+    "image-compression"
   ],
   "author": "Vlad Lypystii",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oxmin-dev28/image-optimizer.git"
+  },
+  "homepage": "https://github.com/oxmin-dev28/image-optimizer#readme",
+  "bugs": {
+    "url": "https://github.com/oxmin-dev28/image-optimizer/issues"
+  },
   "dependencies": {
     "lottie-web": "^5.13.0",
     "sharp": "^0.35.5",
